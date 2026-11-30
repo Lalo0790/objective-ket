@@ -9,6 +9,7 @@ const defaultSettings = () => ({ id:1, student_id:'local-student', start_date:'2
 const LOCAL_STUDENTS = [
   { id:'local-student', role:'student', display_name:'Agustín', exercises_per_week:3, start_date:null, study_days:null },
   { id:'local-zamorano', role:'student', display_name:'Eduardo Zamorano', exercises_per_week:5, start_date:'2026-11-26', study_days:[1,2,3,4,5] },
+  { id:'local-mariana', role:'student', display_name:'Mariana', exercises_per_week:3, start_date:'2026-11-30', study_days:null, placement_required:true },
 ];
 const LOCAL_TEACHER = { id:'local-teacher', role:'teacher', display_name:'Eduardo', exercises_per_week:3, start_date:null, study_days:null };
 
@@ -42,6 +43,7 @@ export async function signIn(username, password){
     const s = local();
     if (u === 'eduardo') s.user = { ...LOCAL_TEACHER };
     else if (u === 'eduardo.zamorano' || u === 'zamorano') s.user = { ...LOCAL_STUDENTS[1] };
+    else if (u === 'mariana') s.user = { ...LOCAL_STUDENTS[2] };
     else s.user = { ...LOCAL_STUDENTS[0] };
     if (!s.settings) s.settings = defaultSettings(); saveLocal(s); return s.user;
   }
@@ -54,11 +56,11 @@ export async function currentUser(){
   const { data:{ session } } = await sb.auth.getSession();
   if (!session) return null;
   const prof = chk(await sb.from('ket_profiles').select('*').eq('id', session.user.id).maybeSingle());
-  return prof ? { id: prof.id, role: prof.role, display_name: prof.display_name, exercises_per_week: prof.exercises_per_week, start_date: prof.start_date, study_days: prof.study_days } : null;
+  return prof ? { id: prof.id, role: prof.role, display_name: prof.display_name, exercises_per_week: prof.exercises_per_week, start_date: prof.start_date, study_days: prof.study_days, placement_required: !!prof.placement_required } : null;
 }
 export async function listStudents(){
   if (mode === 'local') return LOCAL_STUDENTS.map(s => ({ ...s }));
-  return chk(await sb.from('ket_profiles').select('id, display_name, role, exercises_per_week, start_date, study_days').eq('role','student').order('display_name'));
+  return chk(await sb.from('ket_profiles').select('id, display_name, role, exercises_per_week, start_date, study_days, placement_required').eq('role','student').order('display_name'));
 }
 export async function getSettings(){
   if (mode === 'local'){ const s = local(); if (!s.settings){ s.settings = defaultSettings(); saveLocal(s); } return s.settings; }

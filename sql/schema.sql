@@ -132,3 +132,8 @@ do $$ begin
     alter table public.ket_profiles add constraint ket_profiles_exercises_per_week_check check (exercises_per_week in (3, 5));
   end if;
 end $$;
+
+-- Placement test (40 questions). Students with placement_required = true must finish it before seeing their exercises.
+-- The result is stored in ket_submissions with task_id = 'placement' (answers, auto_score/auto_max, meta.level).
+-- New students get it by default; existing students with progress were set to false when this column was added.
+alter table public.ket_profiles add column if not exists placement_required boolean not null default true;

@@ -1,7 +1,8 @@
-import * as db from './db.js?v=2';
+import * as db from './db.js?v=3';
 import { SKILLS, SLOTS, planInfo, weekStart, weekEnd, reviewDate, weekOf, weekMeta, exercisesOf, findExercise, addDays, todayISO, diffDays, ROADMAP } from './plan.js?v=2';
 import { renderTask, bindTask, allItems } from './tasks.js?v=2';
 import { $, $$, esc, toast, icons, fmtDate, fmtGrade, wordCount } from './ui.js?v=2';
+import { QUESTIONS, PARTS, LEVELS, PLACEMENT_ID, levelFor, grade } from './placement.js?v=3';
 
 const S = { user:null, settings:null, subs:[], fb:[], reviews:[], cleanup:null };
 const app = $('#app');
@@ -26,8 +27,13 @@ async function loadAll(){
     S.subs = await db.listSubmissions();
     S.reviews = await db.listWeeklyReviews();
   }
+  // The placement test lives in ket_submissions (task_id 'placement') but is kept apart from the weekly exercises.
+  S.placement = S.subs.find(s => s.task_id === PLACEMENT_ID) || null;
+  S.subs = S.subs.filter(s => s.task_id !== PLACEMENT_ID);
   S.fb = await db.listItemFeedback(S.subs.map(s => s.id));
 }
+const placementDone = () => S.placement?.meta?.status === 'done';
+const needsPlacement = () => S.user?.role === 'student' && S.user.placement_required && !placementDone();
 const subFor = id => S.subs.find(s => s.task_id === id);
 const fbFor = sub => sub && S.fb.find(f => f.submission_id === sub.id);
 const isOpen = (ex) => S.user.role === 'teacher' || ex.date <= todayISO();
@@ -41,7 +47,7 @@ const studentFirst = () => studentName().split(' ')[0];
 const perWeek = () => S.settings?.exercises_per_week || 3;
 const planBlurb = () => perWeek() === 5
   ? 'Cada semana: Reading & Writing, Listening, Speaking, un Reading extra y Writing & Words. Eduardo revisa los viernes.'
-  : '${planBlurb()}';
+  : 'Cada semana: 1 de Reading & Writing, 1 de Listening y 1 de Speaking. Eduardo revisa los viernes.';
 const skillChips = ex => ex.skills.map(k => `<span class="chip skill" style="background:${SKILLS[k].color}">${SKILLS[k].label}</span>`).join('');
 
 // ---------- shell ----------
@@ -162,6 +168,7 @@ function progressView(){
   <div><div class="small muted">Etapa actual</div><b>${ph[4]} ${esc(ph[2])}</b><div class="small muted">${esc(ph[3])}</div><div class="small muted mt">Semana</div><b>${Math.min(cw, weeks)} de ${weeks}</b></div></div>
   <div class="card"><h3>Por habilidad</h3><div class="bands mt">${SKILL_KEYS.map(k => { const a = acc(k), g = lastGrade(k); return `<div class="band"><div class="top"><span class="name" style="color:${SKILLS[k].color}">${SKILL_ES[k]}</span><span class="val">${g != null ? fmtGrade(g)+'<small>/10</small>' : '—'}</span></div><div class="track"><div class="fill" style="width:${g != null ? g*10 : 0}%;background:${SKILLS[k].color}"></div></div><div class="small muted">${g != null ? 'Nota de Eduardo' : 'Aún sin nota de Eduardo'}${a != null ? ` · ${a}% de aciertos` : ''}</div></div>`; }).join('')}</div></div>
   <div class="stats"><div class="stat"><div class="k">Ejercicios</div><div class="v">${S.subs.length}</div></div><div class="stat"><div class="k">Minutos</div><div class="v">${mins}</div></div><div class="stat"><div class="k">Semanas</div><div class="v">${weeksDoneStreak()}</div></div></div>
+  ${placementDone() ? placementCard(S.placement, false) : ''}
   <div class="card"><h3>El camino</h3><ul class="roadmap mt">${PHASES.map(p => `<li class="${cw >= p[0] && cw <= p[1] ? 'on' : cw > p[1] ? 'past' : ''}"><span class="em">${p[4]}</span><span><b>${esc(p[2])}</b> <span class="muted small">· ${esc(p[3])}</span><div class="small muted">Semanas ${p[0]}–${Math.min(p[1], weeks)}</div></span></li>`).join('')}</ul></div></div>`, 'prog');
 }
 function feedbackView(){
@@ -204,6 +211,7 @@ async function teacherWeekView(w){
     <label class="row small"><input type="checkbox" name="published" ${rev.published === false ? '' : 'checked'}> Visible para ${esc(studentFirst())}</label>
     <button class="btn coral block mt" type="submit">Guardar revisión semanal</button><div class="small muted center mt">${rev.updated_at ? 'Última vez: '+new Date(rev.updated_at).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'}) : ''}</div></form></div>`;
   shell(`<div class="wrap wide"><section class="hero"><span class="eyebrow">Panel del profesor</span><h1 class="mt">Semana ${w} de ${weeks} · ${esc(meta.theme)}</h1><p class="sub">Alumno: ${esc(studentName())} · ${perWeek()} ejercicios/semana · A2 Key ${S.settings.exam_kind === 'schools' ? 'for Schools' : ''} · examen ${esc(examLabel())}</p></section>
+    ${teacherPlacementCard()}
     <nav class="weekpick">${Array.from({length:weeks},(_,i)=>i+1).map(i=>{ const s = weekStats(i); const r = S.reviews.find(x=>x.week_start===weekStart(st,i)); return `<a href="#/t/week/${i}" class="${i===w?'on':''}">S${i} <span style="opacity:.6;font-weight:500">${s.done}/${s.planned}</span>${r?'<span class="rv"></span>':''}</a>`; }).join('')}</nav>
     ${meta.ready ? `<div class="tgrid two"><div>${days}</div>${side}</div>` : '<div class="card empty">Los ejercicios de esta semana todavía no están escritos.</div>'}</div>`, '');
   $$('audio[data-audio]').forEach(async a => { a.src = await db.audioUrl(a.dataset.audio); });
@@ -237,6 +245,75 @@ function teacherSettingsView(){
     } catch(err){ console.error(err); toast('No se pudieron guardar'); } };
 }
 
+// ---------- placement test ----------
+function placementCard(sub, teacher){
+  const lv = LEVELS.find(l => l.code === sub.meta?.level) || levelFor(sub.auto_score || 0);
+  const when = new Date(sub.meta?.finished_at || sub.updated_at || sub.created_at).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});
+  const parts = (sub.meta?.parts || []).map(p => `<div class="stat"><div class="k">Parte ${p.part} · ${esc(p.level)}</div><div class="v">${p.ok}<small>/${p.of}</small></div></div>`).join('');
+  const wrong = (sub.answers?.items || []).filter(it => !it.ok);
+  const detail = teacher ? `<details class="mt"><summary class="small"><b>Ver ${wrong.length} errores</b>${sub.meta?.secs >= 60 ? ` · ${Math.round(sub.meta.secs/60)} min` : ''}</summary><table class="items">${wrong.map(it => `<tr><td>${it.n}</td><td>${esc(it.q)}</td><td class="noc">${esc(it.given || '—')}</td><td class="muted">${esc(it.correct)}</td></tr>`).join('') || '<tr><td>🎉 Sin errores</td></tr>'}</table></details>` : `<a class="btn small ghost mt" href="#/placement">Ver resultado</a>`;
+  return `<div class="card plc-card"><div class="row between"><span><span class="eyebrow">Examen de nivel · ${esc(when)}</span><h3 style="margin-top:4px">${lv.emoji} ${esc(lv.code)} <span class="muted small">· ${sub.auto_score}/40</span></h3></span></div>
+    ${teacher ? `<p class="small muted">${esc(lv.msg)}</p>` : ''}<div class="plc-parts mt">${parts}</div>${detail}</div>`;
+}
+function teacherPlacementCard(){
+  const prof = (S.students || []).find(s => s.id === S.selectedStudentId);
+  if (S.placement && placementDone()) return placementCard(S.placement, true);
+  if (S.placement) return `<div class="card flat plc-card"><span class="eyebrow">Examen de nivel</span><div class="mt">⏳ En curso: ${esc(studentFirst())} va en la pregunta ${Math.min(40, (S.placement.answers?.picks || []).filter(x => x != null).length + 1)} de 40.</div></div>`;
+  if (prof?.placement_required) return `<div class="card flat plc-card"><span class="eyebrow">Examen de nivel</span><div class="mt">📝 Pendiente: ${esc(studentFirst())} lo hará la primera vez que entre.</div></div>`;
+  return '';
+}
+async function savePlacement(picks, idx, extra = {}){
+  const row = { week_start: S.settings.start_date, task_id: PLACEMENT_ID, skill: 'placement', title: 'Examen de nivel', kind: 'placement', answers: { picks }, auto_score: null, auto_max: null, meta: { status:'in_progress', idx, started_at: S.placement?.meta?.started_at || new Date().toISOString() }, ...extra };
+  S.placement = await db.upsertSubmission(row);
+}
+function placementView(){
+  const picks = (S.placement?.answers?.picks || []).slice(0, QUESTIONS.length);
+  while (picks.length < QUESTIONS.length) picks.push(null);
+  let idx = S.placement ? Math.min(QUESTIONS.length - 1, Number(S.placement.meta?.idx) || 0) : -1;
+  let busy = false;
+  const name = S.user.display_name.split(' ')[0];
+  const draw = () => {
+    window.scrollTo(0,0);
+    if (idx < 0){
+      shell(`<div class="wrap plc"><section class="hero"><span class="eyebrow">Antes de empezar</span><div class="hello">¡Hola, <em>${esc(name)}</em>!</div><p class="sub">Primero haz un examen corto para que Eduardo sepa tu nivel de inglés y prepare tus ejercicios.</p></section>
+        <div class="card"><ul class="plc-facts"><li><b>40</b><span>preguntas de opción múltiple</span></li><li><b>25–35</b><span>minutos, más o menos</span></li><li><b>4</b><span>partes: de fácil a difícil</span></li></ul>
+        <p class="sub small mt">No es una calificación. Si no sabes una respuesta, elige la que te parezca mejor. Si cierras la app, después sigues donde te quedaste.</p>
+        <button class="btn coral block mt2" id="plc-start">Empezar el examen</button></div></div>`, '');
+      $('#plc-start').onclick = () => { idx = 0; draw(); };
+      return;
+    }
+    const x = QUESTIONS[idx]; const part = PARTS.find(p => p.n === x.p); const firstOfPart = QUESTIONS.findIndex(y => y.p === x.p) === idx;
+    const answered = picks.filter(v => v != null).length;
+    const ctx = x.sign ? `<div class="sign">${esc(x.sign).replace(/\n/g,'<br>')}</div>` : x.note ? `<div class="plc-note">${esc(x.note)}</div>` : x.text ? `<div class="passage"><h2>A new home</h2><p>${esc(x.text)}</p></div>` : '';
+    shell(`<div class="wrap plc"><div class="card daycard"><div class="head"><span class="eyebrow">Examen de nivel · Parte ${part.n} de 4 · ${esc(part.title)}</span><h2>Question ${idx+1} <small style="opacity:.6">/ ${QUESTIONS.length}</small></h2><div class="progressbar"><span style="width:${answered/QUESTIONS.length*100}%"></span></div></div>
+      <div class="plc-body">${firstOfPart ? `<div class="instr">${esc(part.hint)}</div>` : ''}${ctx}
+      <div class="q" style="border-top:0"><div class="qt plc-q">${esc(x.q)}</div><div class="opts">${x.o.map((o,j)=>`<button type="button" class="opt ${picks[idx]===j?'on':''}" data-v="${j}"><span class="l">${'ABC'[j]}</span><span>${esc(o)}</span></button>`).join('')}</div></div>
+      <div class="row between mt2"><button class="btn ghost" id="plc-back" ${idx===0?'disabled style="visibility:hidden"':''}>${icons.left} Atrás</button><button class="btn coral" id="plc-next" ${picks[idx]==null?'disabled':''}>${idx === QUESTIONS.length-1 ? 'Terminar' : 'Siguiente'}</button></div></div></div></div>`, '');
+    $$('.plc .opt').forEach(b => b.onclick = () => { picks[idx] = Number(b.dataset.v); $$('.plc .opt').forEach(o => o.classList.toggle('on', o === b)); $('#plc-next').disabled = false; });
+    $('#plc-back').onclick = () => { if (idx > 0){ idx--; draw(); } };
+    $('#plc-next').onclick = async () => {
+      if (busy || picks[idx] == null) return; busy = true; $('#plc-next').disabled = true;
+      try {
+        if (idx < QUESTIONS.length - 1){ await savePlacement(picks, idx + 1); idx++; busy = false; draw(); return; }
+        if (picks.some(v => v == null)){ idx = picks.findIndex(v => v == null); toast('Te falta una pregunta'); busy = false; draw(); return; }
+        const g = grade(picks); const started = S.placement?.meta?.started_at;
+        const secs = started ? Math.round((Date.now() - new Date(started).getTime())/1000) : null;
+        await savePlacement(picks, idx, { answers: { picks, items: g.items }, auto_score: g.score, auto_max: QUESTIONS.length, meta: { status:'done', level:g.level, parts:g.parts, secs, started_at: started, finished_at: new Date().toISOString() } });
+        location.hash = '#/placement'; route();
+      } catch(e){ console.error(e); toast('No se pudo guardar. Revisa tu internet e inténtalo otra vez.'); busy = false; $('#plc-next').disabled = false; }
+    };
+  };
+  draw();
+}
+function placementResultView(){
+  const p = S.placement; const lv = LEVELS.find(l => l.code === p.meta?.level) || levelFor(p.auto_score);
+  shell(`<div class="wrap plc"><section class="hero"><span class="eyebrow">Examen de nivel · terminado</span><h1 class="mt">¡Listo, ${esc(S.user.display_name.split(' ')[0])}! 🎉</h1></section>
+    <div class="scorebanner"><div class="big">${p.auto_score}<small>/40</small></div><div><b>Tu nivel: ${lv.emoji} ${esc(lv.code)}</b><div class="small" style="opacity:.85">${esc(lv.name)}</div></div></div>
+    <div class="card"><p>${esc(lv.msg)}</p><div class="plc-parts mt">${(p.meta?.parts||[]).map(x => `<div class="stat"><div class="k">Parte ${x.part} · ${esc(x.level)}</div><div class="v">${x.ok}<small>/${x.of}</small></div></div>`).join('')}</div>
+    <p class="small muted mt">Eduardo ya puede ver tu resultado. Él va a usarlo para ajustar tus ejercicios.</p>
+    <a class="btn coral block mt2" href="#/">Ir a mis ejercicios</a></div></div>`, 'prog');
+}
+
 // ---------- router ----------
 async function route(){
   S.cleanup?.(); S.cleanup = null;
@@ -249,6 +326,8 @@ async function route(){
     if (parts[0] === 't' && parts[1] === 'week') return teacherWeekView(Number(parts[2]));
     return teacherWeekView();
   }
+  if (needsPlacement()) return placementView();
+  if (parts[0] === 'placement' && placementDone()) return placementResultView();
   switch(parts[0]){
     case 'task': return taskView(parts[1]);
     case 'week': return weekView(Number(parts[1]));

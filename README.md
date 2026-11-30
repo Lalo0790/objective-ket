@@ -8,3 +8,5 @@ Weekly Cambridge A2 Key (KET) training. Default plan (Agustín): **3 exercises a
 - Listening audio: `audio/*.mp3`, generated from the scripts inside the content files: `python3 tools/gen_audio.py`.
 - Checks: `node tools/validate.mjs` (answer keys, gap counts, timing) · `python3 tools/test_e2e.py` (real backend, then `python3 tools/cleanup_test.py`).
 - Local demo mode: empty `SUPABASE_URL` in `config.js` → data in localStorage.
+- Placement test (`placement.js`): 40 multiple-choice questions, Pre-A1 → B1, four parts. Students with `ket_profiles.placement_required = true` (default for new students) must finish it before seeing their exercises; it resumes where they stopped. The result is saved in `ket_submissions` with `task_id = 'placement'` (score, level, per-part scores, every answer) and shows on the teacher panel above the weeks, and in the student's Progreso tab. Agustín and Eduardo Zamorano are set to `false`.
+- New student: `python3 tools/mkstudent.py <user> "<Name>" [start_date] [3|5]` (appends the login to the private file, never prints the password).
