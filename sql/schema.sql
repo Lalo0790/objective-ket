@@ -4,7 +4,7 @@ create table if not exists public.ket_profiles (
   role text not null check (role in ('student','teacher')),
   display_name text not null,
   created_at timestamptz default now(),
-  exercises_per_week int not null default 3 check (exercises_per_week in (3, 5)),
+  exercises_per_week int not null default 5 check (exercises_per_week in (3, 5)),
   start_date date,
   study_days int[]
 );
@@ -137,3 +137,8 @@ end $$;
 -- The result is stored in ket_submissions with task_id = 'placement' (answers, auto_score/auto_max, meta.level).
 -- New students get it by default; existing students with progress were set to false when this column was added.
 alter table public.ket_profiles add column if not exists placement_required boolean not null default true;
+
+-- 30 Nov 2026: 5 exercises a week for everyone. five_from keeps weeks that started before that date on 3 slots
+-- (so Agustín's finished week 1 is not changed). Global study days become Mon–Fri.
+alter table public.ket_profiles alter column exercises_per_week set default 5;
+alter table public.ket_profiles add column if not exists five_from date;

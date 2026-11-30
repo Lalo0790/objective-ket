@@ -1,5 +1,5 @@
-import * as db from './db.js?v=3';
-import { SKILLS, SLOTS, planInfo, weekStart, weekEnd, reviewDate, weekOf, weekMeta, exercisesOf, findExercise, addDays, todayISO, diffDays, ROADMAP } from './plan.js?v=2';
+import * as db from './db.js?v=4';
+import { SKILLS, SLOTS, planInfo, weekStart, weekEnd, reviewDate, weekOf, weekMeta, exercisesOf, findExercise, addDays, todayISO, diffDays, ROADMAP } from './plan.js?v=3';
 import { renderTask, bindTask, allItems } from './tasks.js?v=2';
 import { $, $$, esc, toast, icons, fmtDate, fmtGrade, wordCount } from './ui.js?v=2';
 import { QUESTIONS, PARTS, LEVELS, PLACEMENT_ID, levelFor, grade } from './placement.js?v=3';
@@ -38,13 +38,13 @@ const subFor = id => S.subs.find(s => s.task_id === id);
 const fbFor = sub => sub && S.fb.find(f => f.submission_id === sub.id);
 const isOpen = (ex) => S.user.role === 'teacher' || ex.date <= todayISO();
 const curWeek = () => { const { weeks } = planInfo(S.settings); return Math.max(1, Math.min(weeks, weekOf(S.settings, todayISO()))); };
-function weekStatus(w){ const exs = exercisesOf(S.settings, w).filter(e => e.ready); const done = exs.filter(e => subFor(e.id)).length; return { exs, done, total: S.settings.exercises_per_week || exs.length || 3, ready:exs.length > 0 }; }
+function weekStatus(w){ const exs = exercisesOf(S.settings, w).filter(e => e.ready); const done = exs.filter(e => subFor(e.id)).length; return { exs, done, total: exs.length || S.settings.exercises_per_week || 5, ready:exs.length > 0 }; }
 function weeksDoneStreak(){ let n = 0; for (let w = curWeek(); w >= 1; w--){ const s = weekStatus(w); if (s.ready && s.done === s.exs.length && s.exs.length) n++; else if (w === curWeek()) continue; else break; } return n; }
 const phaseOf = w => PHASES.find(p => w >= p[0] && w <= p[1]) || PHASES[PHASES.length-1];
 const examLabel = () => `${fmtDate(S.settings.exam_date, false)} ${S.settings.exam_date.slice(0,4)}${S.settings.exam_tentative ? ' (tentativa)' : ''}`;
 const studentName = () => (S.students || []).find(s => s.id === (S.selectedStudentId || S.settings?.student_id))?.display_name || S.user?.display_name || 'Alumno';
 const studentFirst = () => studentName().split(' ')[0];
-const perWeek = () => S.settings?.exercises_per_week || 3;
+const perWeek = () => S.settings?.exercises_per_week || 5;
 const planBlurb = () => perWeek() === 5
   ? 'Cada semana: Reading & Writing, Listening, Speaking, un Reading extra y Writing & Words. Eduardo revisa los viernes.'
   : 'Cada semana: 1 de Reading & Writing, 1 de Listening y 1 de Speaking. Eduardo revisa los viernes.';
@@ -225,17 +225,17 @@ async function teacherWeekView(w){
     catch(err){ console.error(err); toast('No se pudo guardar la revisión'); } };
 }
 function teacherSettingsView(){
-  const st = S.globalSettings || S.settings; const days = (st.study_days || [1,3,4]).map(Number); const NAMES = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
-  shell(`<div class="wrap"><div class="taskhead"><a class="back" href="#/t">${icons.left} Panel</a><h1>Ajustes del plan</h1><p class="sub">Estas fechas y días son el plan por defecto (Agustín: 3 ejercicios por semana, inicio el 19 nov). Eduardo Zamorano tiene su propio inicio el 26 nov 2026 y 5 ejercicios (lun–vie); eso no se cambia aquí. Las semanas van de lunes a domingo y la revisión es el viernes. Si el inicio cae a media semana, la semana 1 es más larga: la primera revisión es el viernes de la semana siguiente.</p></div>
+  const st = S.globalSettings || S.settings; const days = (st.study_days?.length === 5 ? st.study_days : [1,2,3,4,5]).map(Number); const NAMES = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+  shell(`<div class="wrap"><div class="taskhead"><a class="back" href="#/t">${icons.left} Panel</a><h1>Ajustes del plan</h1><p class="sub">Todos los alumnos tienen 5 ejercicios por semana. Estas fechas son el plan por defecto (Agustín, inicio el 19 nov) y los días de estudio aplican a todos los que no tienen días propios (Eduardo Zamorano: lun–vie). Los demás alumnos tienen su propia fecha de inicio; eso no se cambia aquí. Las semanas van de lunes a domingo y la revisión es el viernes. Si el inicio cae a media semana, la semana 1 es más larga: la primera revisión es el viernes de la semana siguiente.</p></div>
   <form class="card" id="sf"><label class="field"><span>Fecha de inicio (plan por defecto)</span><input class="input" type="date" name="start_date" value="${st.start_date}" required></label>
   <label class="field"><span>Fecha del examen</span><input class="input" type="date" name="exam_date" value="${st.exam_date}" required></label>
   <label class="row small" style="margin-bottom:10px"><input type="checkbox" name="exam_tentative" ${st.exam_tentative ? 'checked' : ''}> La fecha del examen es tentativa</label>
-  <div class="field"><span>Días de estudio (elige 3: Reading & Writing · Listening · Speaking)</span><div class="row">${NAMES.map((n,i)=>`<label class="pill ${days.includes(i+1)?'on':''}" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="d${i+1}" ${days.includes(i+1)?'checked':''}> ${n}</label>`).join('')}</div></div>
+  <div class="field"><span>Días de estudio (elige 5: Reading & Writing · Listening · Speaking · Reading · Writing & Words)</span><div class="row">${NAMES.map((n,i)=>`<label class="pill ${days.includes(i+1)?'on':''}" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="d${i+1}" ${days.includes(i+1)?'checked':''}> ${n}</label>`).join('')}</div></div>
   <label class="field"><span>Examen</span><select class="input" name="exam_kind"><option value="schools" ${st.exam_kind!=='standard'?'selected':''}>A2 Key for Schools (recomendado a los 11–12 años)</option><option value="standard" ${st.exam_kind==='standard'?'selected':''}>A2 Key</option></select></label>
   <button class="btn coral block mt" type="submit">Guardar ajustes</button></form></div>`, '');
   $$('#sf input[type=checkbox][name^=d]').forEach(c => c.addEventListener('change', () => c.closest('.pill').classList.toggle('on', c.checked)));
   $('#sf').onsubmit = async (e) => { e.preventDefault(); const fd = new FormData(e.target); const f = Object.fromEntries(fd);
-    const sd = [1,2,3,4,5,6,7].filter(i => fd.get('d'+i)); if (sd.length !== 3){ toast('Elige exactamente 3 días de estudio'); return; }
+    const sd = [1,2,3,4,5,6,7].filter(i => fd.get('d'+i)); if (sd.length !== 5){ toast('Elige exactamente 5 días de estudio'); return; }
     if (f.exam_date <= f.start_date){ toast('El examen debe ser después del inicio'); return; }
     try {
       S.globalSettings = await db.saveSettings({ start_date:f.start_date, exam_date:f.exam_date, exam_tentative: !!fd.get('exam_tentative'), study_days: sd, exam_kind:f.exam_kind });

@@ -1,9 +1,9 @@
 # Creates one KET student (Supabase admin API + ket_profiles row) and appends the login to /home/box/private/objective-ket.txt.
-# The password is never printed. Usage: python3 tools/mkstudent.py <username> "<Display name>" [start_date YYYY-MM-DD] [exercises_per_week 3|5]
+# The password is never printed. Usage: python3 tools/mkstudent.py <username> "<Display name>" [start_date YYYY-MM-DD] [exercises_per_week 5|3, default 5]
 import json, os, secrets, subprocess, sys, urllib.request, datetime
 u, name = sys.argv[1].lower(), sys.argv[2]
 start = sys.argv[3] if len(sys.argv) > 3 else None
-epw = int(sys.argv[4]) if len(sys.argv) > 4 else 3
+epw = int(sys.argv[4]) if len(sys.argv) > 4 else 5
 env = dict(l.strip().split('=',1) for l in open('/home/box/private/objective-ielts.env') if '=' in l)
 URL, SVC = env['SB_URL'].rstrip('/'), env['SB_SERVICE']
 words = ['luna','tigre','pizza','nube','gato','rayo','mango','cohete','koala','robot','fuego','pato','sol','fresa','panda']

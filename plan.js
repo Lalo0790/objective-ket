@@ -1,5 +1,6 @@
-// Builds the weekly plan: 3 exercises per week by default (Reading & Writing / Listening / Speaking),
-// or 5 when the student has exercises_per_week=5 (adds Reading + Writing & Words). Review every Friday.
+// Builds the weekly plan: 5 exercises per week (Reading & Writing / Listening / Speaking + Reading + Writing & Words).
+// A profile can still have exercises_per_week=3 (slots a–c). five_from (date): weeks that start before it keep 3 slots,
+// so weeks a student already finished on the old 3-a-week plan are not changed. Review every Friday.
 import { WEEKS } from './content/index.js?v=2';
 
 export const SKILLS = {
@@ -17,8 +18,10 @@ export const EXTRA_SLOTS = [
   { slot:'d', skill:'reading', skills:['reading'], label:'Reading' },
   { slot:'e', skill:'writing', skills:['writing'], label:'Writing & Words' },
 ];
-export function slotsOf(settings){
-  return (Number(settings?.exercises_per_week) === 5) ? [...SLOTS, ...EXTRA_SLOTS] : SLOTS;
+export function slotsOf(settings, w){
+  if (Number(settings?.exercises_per_week) !== 5) return SLOTS;
+  if (w != null && settings.five_from && weekStart(settings, w) < settings.five_from) return SLOTS;
+  return [...SLOTS, ...EXTRA_SLOTS];
 }
 export const defaultStudyDays = settings => (Number(settings?.exercises_per_week) === 5) ? [1,2,3,4,5] : [1,3,4];
 
@@ -58,7 +61,7 @@ export function weekMeta(w){
 }
 export function exercisesOf(settings, w){
   const c = WEEKS[w-1]; const ws = weekStart(settings, w);
-  const slots = slotsOf(settings);
+  const slots = slotsOf(settings, w);
   const days = [...(settings.study_days?.length ? settings.study_days : defaultStudyDays(settings))].map(Number).sort((a,b)=>a-b);
   const first = w === 1 && isoWeekday(settings.start_date) !== 1; // long first week: everything opens on the start date
   const we = weekEnd(settings, w);
