@@ -142,3 +142,7 @@ alter table public.ket_profiles add column if not exists placement_required bool
 -- (so Agustín's finished week 1 is not changed). Global study days become Mon–Fri.
 alter table public.ket_profiles alter column exercises_per_week set default 5;
 alter table public.ket_profiles add column if not exists five_from date;
+
+-- Week 2 start (optional). If null, week 2 starts the Monday after the start-date week.
+-- Agustín keeps week2_start = 2026-11-30 so his first week stays 19–29 Nov.
+alter table public.ket_profiles add column if not exists week2_start date;

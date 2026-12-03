@@ -1,5 +1,5 @@
-import * as db from './db.js?v=4';
-import { SKILLS, SLOTS, planInfo, weekStart, weekEnd, reviewDate, weekOf, weekMeta, exercisesOf, findExercise, addDays, todayISO, diffDays, ROADMAP } from './plan.js?v=3';
+import * as db from './db.js?v=5';
+import { SKILLS, SLOTS, planInfo, weekStart, weekEnd, reviewDate, weekOf, weekMeta, exercisesOf, findExercise, addDays, todayISO, diffDays, ROADMAP } from './plan.js?v=4';
 import { renderTask, bindTask, allItems } from './tasks.js?v=2';
 import { $, $$, esc, toast, icons, fmtDate, fmtGrade, wordCount } from './ui.js?v=2';
 import { QUESTIONS, PARTS, LEVELS, PLACEMENT_ID, levelFor, grade } from './placement.js?v=3';
@@ -226,7 +226,7 @@ async function teacherWeekView(w){
 }
 function teacherSettingsView(){
   const st = S.globalSettings || S.settings; const days = (st.study_days?.length === 5 ? st.study_days : [1,2,3,4,5]).map(Number); const NAMES = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
-  shell(`<div class="wrap"><div class="taskhead"><a class="back" href="#/t">${icons.left} Panel</a><h1>Ajustes del plan</h1><p class="sub">Todos los alumnos tienen 5 ejercicios por semana. Estas fechas son el plan por defecto (Agustín, inicio el 19 nov) y los días de estudio aplican a todos los que no tienen días propios (Eduardo Zamorano: lun–vie). Los demás alumnos tienen su propia fecha de inicio; eso no se cambia aquí. Las semanas van de lunes a domingo y la revisión es el viernes. Si el inicio cae a media semana, la semana 1 es más larga: la primera revisión es el viernes de la semana siguiente.</p></div>
+  shell(`<div class="wrap"><div class="taskhead"><a class="back" href="#/t">${icons.left} Panel</a><h1>Ajustes del plan</h1><p class="sub">Todos los alumnos tienen 5 ejercicios por semana. Estas fechas son el plan por defecto (Agustín, inicio el 19 nov) y los días de estudio aplican a todos los que no tienen días propios (Eduardo Zamorano: lun–vie). Los demás alumnos tienen su propia fecha de inicio; eso no se cambia aquí. Las semanas van de lunes a domingo y la revisión es el viernes. Si el inicio cae a media semana, la semana 1 llega solo hasta ese domingo y la semana 2 empieza el lunes siguiente (salvo Agustín, cuya semana 1 quedó del 19 al 29 nov).</p></div>
   <form class="card" id="sf"><label class="field"><span>Fecha de inicio (plan por defecto)</span><input class="input" type="date" name="start_date" value="${st.start_date}" required></label>
   <label class="field"><span>Fecha del examen</span><input class="input" type="date" name="exam_date" value="${st.exam_date}" required></label>
   <label class="row small" style="margin-bottom:10px"><input type="checkbox" name="exam_tentative" ${st.exam_tentative ? 'checked' : ''}> La fecha del examen es tentativa</label>

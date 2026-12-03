@@ -42,9 +42,13 @@ export const ROADMAP = [
   [21,'Mock: Speaking + fix weak points','A2 Key'],[22,'Last polish & exam-day tips','A2 Key'],[23,'Exam week: light review','A2 Key'],
 ];
 
-// Weeks run Monday–Sunday with the review on Friday. If the plan starts mid-week, week 1 is longer:
-// it runs from the start date until the Sunday after the NEXT Friday, so the first review is that Friday.
-const week2Start = st => isoWeekday(st.start_date) === 1 ? addDays(st.start_date, 7) : addDays(mondayOf(st.start_date), 14);
+// Weeks run Monday–Sunday with the review on Friday.
+// If the plan starts mid-week, week 1 is short (start date → that Sunday) and week 2 starts the next Monday,
+// unless the profile sets week2_start (Agustín: 30 Nov 2026, so his first week stays 19–29 Nov).
+export function week2Start(st){
+  if (st.week2_start) return st.week2_start;
+  return addDays(mondayOf(st.start_date), 7);
+}
 export function planInfo(settings){
   const w2 = week2Start(settings);
   const weeks = 1 + Math.max(1, Math.ceil((diffDays(w2, settings.exam_date) + 1) / 7));

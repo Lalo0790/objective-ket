@@ -7,7 +7,7 @@ const local = () => JSON.parse(localStorage.getItem(LS) || '{"settings":null,"su
 const saveLocal = (s) => localStorage.setItem(LS, JSON.stringify(s));
 const defaultSettings = () => ({ id:1, student_id:'local-student', start_date:'2026-11-19', exam_date:'2027-05-01', exam_tentative:true, study_days:[1,2,3,4,5], exam_kind:'schools' });
 const LOCAL_STUDENTS = [
-  { id:'local-student', role:'student', display_name:'Agustín', exercises_per_week:5, start_date:null, study_days:null, five_from:'2026-11-30' },
+  { id:'local-student', role:'student', display_name:'Agustín', exercises_per_week:5, start_date:null, study_days:null, five_from:'2026-11-30', week2_start:'2026-11-30' },
   { id:'local-zamorano', role:'student', display_name:'Eduardo Zamorano', exercises_per_week:5, start_date:'2026-11-26', study_days:[1,2,3,4,5] },
   { id:'local-mariana', role:'student', display_name:'Mariana', exercises_per_week:5, start_date:'2026-11-30', study_days:null, placement_required:true },
 ];
@@ -20,6 +20,7 @@ export function mergeSettings(global, profile){
   const epw = Number(profile?.exercises_per_week) || 5;
   out.exercises_per_week = epw;
   out.five_from = profile?.five_from || null;
+  if (profile?.week2_start) out.week2_start = profile.week2_start;
   if (profile?.start_date) out.start_date = profile.start_date;
   if (Array.isArray(profile?.study_days) && profile.study_days.length) out.study_days = profile.study_days;
   else if (epw === 5) out.study_days = (Array.isArray(global?.study_days) && global.study_days.length === 5) ? global.study_days : [1,2,3,4,5];
@@ -57,11 +58,11 @@ export async function currentUser(){
   const { data:{ session } } = await sb.auth.getSession();
   if (!session) return null;
   const prof = chk(await sb.from('ket_profiles').select('*').eq('id', session.user.id).maybeSingle());
-  return prof ? { id: prof.id, role: prof.role, display_name: prof.display_name, exercises_per_week: prof.exercises_per_week, start_date: prof.start_date, study_days: prof.study_days, five_from: prof.five_from, placement_required: !!prof.placement_required } : null;
+  return prof ? { id: prof.id, role: prof.role, display_name: prof.display_name, exercises_per_week: prof.exercises_per_week, start_date: prof.start_date, study_days: prof.study_days, five_from: prof.five_from, week2_start: prof.week2_start, placement_required: !!prof.placement_required } : null;
 }
 export async function listStudents(){
   if (mode === 'local') return LOCAL_STUDENTS.map(s => ({ ...s }));
-  return chk(await sb.from('ket_profiles').select('id, display_name, role, exercises_per_week, start_date, study_days, five_from, placement_required').eq('role','student').order('display_name'));
+  return chk(await sb.from('ket_profiles').select('id, display_name, role, exercises_per_week, start_date, study_days, five_from, week2_start, placement_required').eq('role','student').order('display_name'));
 }
 export async function getSettings(){
   if (mode === 'local'){ const s = local(); if (!s.settings){ s.settings = defaultSettings(); saveLocal(s); } return s.settings; }
